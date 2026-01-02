@@ -1,0 +1,43 @@
+import yfinance as yf
+import pandas as pd
+import matplotlib.pyplot as plt
+
+ticker = "^GSPC"
+start_date = "2000-01-01"
+end_date = "2025-12-31"
+
+df = yf.download(
+    ticker,
+    start=start_date,
+    end=end_date,
+    auto_adjust=False,
+    progress=False
+)
+
+if isinstance(df.columns, pd.MultiIndex):
+    df.columns = df.columns.get_level_values(0)
+
+price_col = "Adj Close" if "Adj Close" in df.columns else "Close"
+
+df["Return"] = df[price_col].pct_change()
+df["Volatility_30d"] = df["Return"].rolling(30).std() * (252 ** 0.5)
+df["MA_200"] = df[price_col].rolling(200).mean()
+
+df = df.dropna()
+
+plt.style.use("seaborn-v0_8")
+
+fig, ax = plt.subplots(2, 1, figsize=(15, 10), sharex=True)
+
+ax[0].plot(df.index, df[price_col], label="S&P 500 Price")
+ax[0].plot(df.index, df["MA_200"], linestyle="--", label="200-Day MA")
+ax[0].legend()
+ax[0].set_title("S&P 500 Price with 200-Day Moving Average")
+
+ax[1].plot(df.index, df["Volatility_30d"])
+ax[1].set_title("30-Day Rolling Volatility (Annualized)")
+ax[1].set_ylabel("Volatility")
+
+plt.xlabel("Date")
+plt.tight_layout()
+plt.show()
